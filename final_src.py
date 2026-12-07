@@ -15,7 +15,6 @@ MAXDEPTH = 8
 
 
 def rc(i):
-    """Row (0 = rank 1) and file column (0 = a) of square index i."""
     r = i >> 2
     return r, (i & 3) * 2 + (r & 1)
 
@@ -54,7 +53,6 @@ def is_king(p):
 
 
 def king_jumps(b, cur, d, black):
-    """(victim, landing) pairs of a king jump in diagonal direction d."""
     ray = RAY[cur][d]
     k = 0
     while k < len(ray) and b[ray[k]] == EMPTY:
@@ -73,7 +71,6 @@ def king_jumps(b, cur, d, black):
 
 
 def man_jumps(b, cur, d, black):
-    """(victim, landing) pair of a man jump in diagonal direction d."""
     over = N1[cur][d]
     dest = N2[cur][d]
     if over < 0 or dest < 0 or b[over] == EMPTY:
@@ -84,7 +81,6 @@ def man_jumps(b, cur, d, black):
 
 
 def gen_caps(board, start, piece, out):
-    """Collect every maximal capture chain of the piece standing on start."""
     black = is_black(piece)
     king = is_king(piece)
     stack = [(bytearray(board), start, (start,))]
@@ -109,7 +105,6 @@ def gen_caps(board, start, piece, out):
 
 
 def gen_quiet(board, i, piece):
-    """Simple (non capturing) moves of the piece on square i."""
     out = []
     if is_king(piece):
         for d in range(4):
@@ -126,7 +121,6 @@ def gen_quiet(board, i, piece):
 
 
 def gen_moves(board, stm, caps_only=False):
-    """Legal moves of the side to move; captures are compulsory."""
     out = []
     black = stm == "b"
     for i in range(32):
@@ -135,10 +129,14 @@ def gen_moves(board, stm, caps_only=False):
             continue
         caps = []
         gen_caps(board, i, p, caps)
-        if caps:
-            out.extend(caps)
-        elif not caps_only:
-            out.extend(gen_quiet(board, i, p))
+        out.extend(caps)
+    if out or caps_only:
+        return out
+    for i in range(32):
+        p = board[i]
+        if p == EMPTY or is_black(p) != black:
+            continue
+        out.extend(gen_quiet(board, i, p))
     return out
 
 
@@ -147,7 +145,6 @@ def other(stm):
 
 
 def victim(board, a, c, black):
-    """Square jumped over between a and c, or -1 when there is none."""
     r1, c1 = rc(a)
     r2, c2 = rc(c)
     if abs(r2 - r1) != abs(c2 - c1) or r1 == r2:
@@ -167,7 +164,6 @@ def victim(board, a, c, black):
 
 
 def apply_move(board, mv):
-    """Play the move tuple (start, square, ...) and return the new board."""
     b = bytearray(board)
     piece = b[mv[0]]
     black = is_black(piece)
@@ -187,7 +183,6 @@ def apply_move(board, mv):
 
 
 def evaluate(board, stm):
-    """Static score of the position, seen from the side to move."""
     score = 0
     mob = [0, 0]
     for i in range(32):
@@ -220,12 +215,10 @@ def evaluate(board, stm):
 
 
 def order_moves(moves):
-    """Captures first (longest first), then the remaining moves in order."""
     return sorted(moves, key=lambda m: (0 if len(m) > 2 else 1, -len(m)))
 
 
 def quiesce(ctx, board, stm, alpha, beta, qd=0):
-    """Extend forcing capture sequences instead of cutting the tree."""
     ctx[0] += 1
     if ctx[1] or ctx[0] > BUDGET:
         ctx[1] = True
@@ -248,7 +241,6 @@ def quiesce(ctx, board, stm, alpha, beta, qd=0):
 
 
 def negamax(ctx, board, stm, depth, alpha, beta):
-    """Alpha beta negamax with a deterministic node budget."""
     ctx[0] += 1
     if ctx[1] or ctx[0] > BUDGET:
         ctx[1] = True
@@ -271,7 +263,6 @@ def negamax(ctx, board, stm, depth, alpha, beta):
 
 
 def choose(board, stm, candidates):
-    """Pick the best move among candidates, a list of (text, move tuple)."""
     if not candidates:
         return None
     ordered = sorted(candidates, key=lambda x: (0 if len(x[1]) > 2 else 1, -len(x[1])))
@@ -296,7 +287,6 @@ def choose(board, stm, candidates):
 
 
 def parse_pos(text):
-    """Split a position string into board bytes, side to move and ncap."""
     board = bytearray(text[:32].encode())
     stm = text[32] if len(text) > 32 else "b"
     try:
@@ -307,7 +297,6 @@ def parse_pos(text):
 
 
 def parse_move(text):
-    """Turn a move string such as 'a3c5e7' into a tuple of square indices."""
     if len(text) < 4 or len(text) % 2:
         return None
     out = []
@@ -320,12 +309,10 @@ def parse_move(text):
 
 
 def move_text(mv):
-    """Move tuple back to its string form."""
     return "".join(NAMES[i] for i in mv)
 
 
 def request(url, body=None, method="GET"):
-    """Send one JSON request and return the decoded answer."""
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(url, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
@@ -346,7 +333,6 @@ def get_game(base):
 
 
 def run_env():
-    """Play the game offered by the environment until it is done."""
     base = os.environ.get("MAKEFUN_ENV_URL", "").rstrip("/")
     if not base:
         print("MAKEFUN_ENV_URL is not set")
@@ -382,7 +368,6 @@ def run_env():
 
 
 def make_pos(pieces, stm="b", ncap=0):
-    """Build a position string from a mapping of square names to pieces."""
     cells = ["."] * 32
     for name, ch in pieces.items():
         cells[IDX[name]] = ch
@@ -393,15 +378,18 @@ START = make_pos({**{n: "b" for n in NAMES[:12]}, **{n: "w" for n in NAMES[20:]}
 TAUT = make_pos({"b2": "b", "d2": "b", "c3": "w"})
 MULTI = make_pos({"a3": "b", "b4": "w", "d6": "w"})
 CROWN = make_pos({"b6": "b", "c7": "w", "e7": "w"})
+FORCED = make_pos({"c3": "b", "b2": "w", "e3": "b"})
+KINGP = make_pos({"a1": "B", "c3": "w", "d6": "w"})
 
 
 def selftest():
-    """Generate legal moves for the start position and the built-in tests."""
     cases = [
         ("start", START, {"a3b4", "c3b4", "c3d4", "e3d4", "e3f4", "g3f4", "g3h4"}),
         ("tautology capture", TAUT, {"b2d4", "d2b4"}),
         ("multi jump", MULTI, {"a3c5e7"}),
         ("crowning", CROWN, {"b6d8"}),
+        ("forced capture", FORCED, {"c3a1"}),
+        ("king chain", KINGP, {"a1d4", "a1e5b8", "a1e5c7", "a1f6", "a1g7", "a1h8"}),
     ]
     ok = True
     for label, pos, expect in cases:
