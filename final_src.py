@@ -325,7 +325,6 @@ def post(url, body):
 
 
 def get_game(base):
-    """Read the current game object from the environment."""
     try:
         return request(base + "/game", None, "GET")
     except Exception:
@@ -342,7 +341,7 @@ def run_env():
     while game.get("status") != "done":
         status = game.get("status")
         if status == "your_move":
-            board, stm, ncap = parse_pos(game.get("position", ""))
+            board, stm, _ = parse_pos(game.get("position", ""))
             offered = list(game.get("legal_moves") or [])
             cands = []
             for text in offered:
